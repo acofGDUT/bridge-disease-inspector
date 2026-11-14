@@ -1,0 +1,16 @@
+services:
+  chroma:
+    image: chromadb/chroma:1.0.8
+    container_name: bi-contest-chroma
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - CHROMA_SERVER_HOST=0.0.0.0
+      - CHROMA_SERVER_HTTP_PORT=8000
+      - ANONYMIZED_TELEMETRY=FALSE
+    volumes:
+      - bi-contest-chroma:/data
+
+volumes:
+  bi-contest-chroma:

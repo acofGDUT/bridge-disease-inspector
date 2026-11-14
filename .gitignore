@@ -1,0 +1,14 @@
+**/target/
+**/.idea/
+**/*.iml
+**/.DS_Store
+**/logs/
+**/output/
+**/.env
+**/.env.*
+**/*.pem
+**/id_rsa*
+**/.auto-deploy/keys/
+**/.auto-deploy/terraform/.terraform/
+**/credentials.csv
+**/node_modules/

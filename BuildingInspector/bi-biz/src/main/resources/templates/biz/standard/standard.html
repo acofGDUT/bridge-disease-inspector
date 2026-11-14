@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
+<head>
+    <th:block th:include="include :: header('标准列表')" />
+    <style>
+        .download-loading {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(255, 255, 255, 0.9);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+        display: none; /* 默认隐藏 */
+        }
+
+        .spinner {
+        width: 40px;
+        height: 40px;
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid #3498db;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+        }
+
+        /* 下载成功提示样式 */
+        .download-toast {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        padding: 10px 20px;
+        background: #4CAF50;
+        color: white;
+        border-radius: 4px;
+        opacity: 0;
+        transform: translateY(20px);
+        transition: all 0.3s ease;
+        display: none;
+        z-index: 9999;
+        }
+
+        .download-toast.show {
+        display: block;
+        opacity: 1;
+        transform: translateY(0);
+        }
+    </style>
+</head>
+<body class="gray-bg">
+
+     <div class="container-div">
+         <!-- 加载动画容器（默认隐藏） -->
+         <div id="downloadLoading" class="download-loading">
+             <div class="spinner"></div>
+             <p>文件下载中...</p>
+         </div>
+        <div class="row">
+            <div class="col-sm-12 search-collapse">
+                <form id="formId">
+                    <div class="select-list">
+                        <ul>
+                            <li>
+                                <label>标准名称：</label>
+                                <input type="text" name="name"/>
+                            </li>
+                            <li>
+                                <label>标准编号：</label>
+                                <input type="text" name="standardNo"/>
+                            </li>
+                            <li class="select-time">
+                                <label>发布年份：</label>
+                                <input type="text" class="time-input" id="startTime" placeholder="开始时间" name="params[beginYear]"/>
+                                <span>-</span>
+                                <input type="text" class="time-input" id="endTime" placeholder="结束时间" name="params[endYear]"/>
+                            </li>
+                            <li>
+                                <label>发布单位：</label>
+                                <input type="text" name="publisher"/>
+                            </li>
+                            <li>
+                                <a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;搜索</a>
+                                <a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i class="fa fa-refresh"></i>&nbsp;重置</a>
+                            </li>
+                        </ul>
+                    </div>
+                </form>
+            </div>
+
+            <div class="btn-group-sm" id="toolbar" role="group">
+                <a class="btn btn-success" onclick="$.operate.add()" shiro:hasPermission="biz:standard:add">
+                    <i class="fa fa-plus"></i> 添加
+                </a>
+                <a class="btn btn-primary single disabled" onclick="$.operate.edit()" shiro:hasPermission="biz:standard:edit">
+                    <i class="fa fa-edit"></i> 修改
+                </a>
+                <a class="btn btn-danger multiple disabled" onclick="$.operate.removeAll()" shiro:hasPermission="biz:standard:remove">
+                    <i class="fa fa-remove"></i> 删除
+                </a>
+            </div>
+            <div class="col-sm-12 select-table table-striped">
+                <table id="bootstrap-table"></table>
+            </div>
+        </div>
+    </div>
+    <th:block th:include="include :: footer" />
+    <script th:inline="javascript">
+        var editFlag = [[${@permission.hasPermi('biz:standard:edit')}]];
+        var removeFlag = [[${@permission.hasPermi('biz:standard:remove')}]];
+        var downloadFlag = [[${@permission.hasPermi('biz:standard:download')}]];
+        var prefix = ctx + "biz/standard";
+
+        async function downloadFile(id) {
+            const loading = document.getElementById('downloadLoading');
+            loading.style.display = 'flex';
+
+            try {
+                const response = await fetch(prefix + "/download/" + id);
+                if (!response.ok) {
+                    throw new Error(`下载失败: ${response.status}`);
+                }
+
+                // 从响应头中获取文件名
+                const contentDisposition = response.headers.get('Content-Disposition');
+                const fileName = contentDisposition
+                    ? decodeURIComponent(contentDisposition.split('filename=')[1])
+                    : 'downloaded_file'; // 默认文件名
+
+                const blob = await response.blob();
+
+                // 创建下载链接
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = fileName; // 手动设置文件名
+                link.style.display = 'none';
+                document.body.appendChild(link);
+
+                link.click();
+
+                setTimeout(() => {
+                    URL.revokeObjectURL(link.href);
+                    link.remove();
+                }, 100);
+
+                loading.style.display = 'none';
+                showDownloadToast();
+
+                URL.revokeObjectURL(link.href); // 释放内存
+                link.remove();
+            } catch (error) {
+                loading.style.display = 'none';
+                console.error('下载失败:', error);
+            }
+        }
+
+        // 下载成功提示函数
+        function showDownloadToast() {
+            const toast = document.createElement('div');
+            toast.className = 'download-toast';
+            toast.textContent = '文件下载成功！';
+            toast.classList.add('show');
+            document.body.appendChild(toast);
+
+            // 自动隐藏提示（3秒后）
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        $(function() {
+            var options = {
+                url: prefix + "/list",
+                createUrl: prefix + "/add",
+                updateUrl: prefix + "/edit/{id}",
+                removeUrl: prefix + "/remove",
+                exportUrl: prefix + "/export",
+                modalName: "标准",
+                columns: [{
+                    checkbox: true
+                },
+                {
+                    field: 'id',
+                    title: '标准ID',
+                    visible: false
+                },
+                {
+                    field: 'name',
+                    title: '标准名称'
+                },
+                {
+                    field: 'standardNo',
+                    title: '标准编号'
+                },
+                {
+                    field: 'year',
+                    title: '发布年份'
+                },
+                {
+                    field: 'publisher',
+                    title: '发布单位'
+                },
+                {
+                    field: 'remark',
+                    title: '备注'
+                },
+                {
+                    title: '操作',
+                    align: 'center',
+                    formatter: function(value, row, index) {
+                        var actions = [];
+                        actions.push('<a class="btn btn-success btn-xs ' + editFlag + '" href="javascript:void(0)" onclick="$.operate.edit(\'' + row.id + '\')"><i class="fa fa-edit"></i>编辑</a> ');
+                        actions.push('<a class="btn btn-danger btn-xs ' + removeFlag + '" href="javascript:void(0)" onclick="$.operate.remove(\'' + row.id + '\')"><i class="fa fa-remove"></i>删除</a> ');
+                        actions.push('<a class="btn btn-info btn-xs ' + downloadFlag + '" href="javascript:void(0)" onclick="downloadFile(\'' + row.id + '\')"><i class="fa fa-download"></i>下载</a>');
+                        return actions.join('');
+                    }
+                }]
+            };
+            $.table.init(options);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+package edu.whut.cs.bi.biz.controller;
+
+import com.ruoyi.common.annotation.Log;
+import com.ruoyi.common.core.controller.BaseController;
+import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.common.core.page.TableDataInfo;
+import com.ruoyi.common.enums.BusinessType;
+import com.ruoyi.common.utils.ShiroUtils;
+import edu.whut.cs.bi.biz.domain.Task;
+import edu.whut.cs.bi.biz.mapper.TaskMapper;
+import edu.whut.cs.bi.biz.service.ITaskService;
+import edu.whut.cs.bi.biz.utils.BatchDiseaseExcelBuilder;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.shiro.authz.annotation.RequiresPermissions;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.ModelMap;
+import org.springframework.web.bind.annotation.*;
+
+import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * 任务Controller
+ *
+ * @author chenwenqi
+ * @date 2025-04-09
+ */
+@Controller
+@RequestMapping("/biz/task")
+public class TaskController extends BaseController {
+    private String prefix = "biz/task";
+
+    @Resource
+    private ITaskService taskService;
+    @Autowired
+    private TaskMapper taskMapper;
+
+    @Resource
+    private BatchDiseaseExcelBuilder batchDiseaseExcelBuilder;
+
+    // 初始化OkHttp客户端（用于下载图片）
+    private final okhttp3.OkHttpClient okHttpClient = new okhttp3.OkHttpClient.Builder()
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .build();
+
+    @RequiresPermissions("biz:task:view")
+    @GetMapping("/{select}")
+    public String task(@PathVariable("select") String select, @RequestParam(name = "projectId", required = false) Long projectId, ModelMap mmap) {
+        mmap.put("select", select);
+        if (projectId != null) {
+            mmap.put("projectId", projectId);
+        }
+
+        return prefix + "/task";
+    }
+
+    /**
+     * 查询任务列表
+     */
+    @RequiresPermissions("biz:task:list")
+    @PostMapping("/list/{select}")
+    @ResponseBody
+    public TableDataInfo list(@PathVariable("select") String select, Task task) {
+        List<Task> list = taskService.selectTaskList(task, select);
+        return getDataTable(list);
+    }
+
+    /**
+     * 修改任务
+     */
+    @RequiresPermissions("biz:project:edit")
+    @GetMapping("/edit/{id}")
+    public String edit(@PathVariable("id") Long id, ModelMap mmap) {
+        Task task = taskService.selectTaskById(id);
+
+        mmap.put("task", task);
+        return prefix + "/edit";
+    }
+
+    /**
+     * 修改任务
+     */
+    @RequiresPermissions("biz:project:edit")
+    @Log(title = "任务", businessType = BusinessType.UPDATE)
+    @PostMapping("/edit")
+    @ResponseBody
+    public AjaxResult changeStatus(Task task) {
+        task.setUpdateBy(ShiroUtils.getLoginName());
+        return toAjax(taskService.updateTask(task));
+    }
+
+    /**
+     * 新增任务
+     */
+    @RequiresPermissions("biz:project:edit")
+    @Log(title = "项目-任务", businessType = BusinessType.INSERT)
+    @PostMapping("/addProjectBuilding")
+    @ResponseBody
+    public AjaxResult addProjectBuilding(Task task) {
+        task.setCreateBy(ShiroUtils.getLoginName());
+        return toAjax(taskService.insertTask(task));
+    }
+
+    /**
+     * 批量新增任务
+     */
+    @RequiresPermissions("biz:project:edit")
+    @Log(title = "项目-任务", businessType = BusinessType.INSERT)
+    @PostMapping("/batchAddProjectBuilding")
+    @ResponseBody
+    public AjaxResult batchAddProjectBuilding(Long projectId, @RequestParam List<Long> buildingIds) {
+
+        return toAjax(taskService.batchInsertTasks(projectId, buildingIds));
+    }
+
+    /**
+     * 删除项目桥梁
+     */
+    @RequiresPermissions("biz:project:remove")
+    @Log(title = "项目-任务", businessType = BusinessType.DELETE)
+    @PostMapping("/cancelProjectBuilding")
+    @ResponseBody
+    public AjaxResult cancelProjectBuilding(Long projectId, Long buildingId) {
+        return toAjax(taskService.removeTask(projectId, buildingId));
+    }
+
+    /**
+     * 批量新增项目桥梁
+     */
+    @RequiresPermissions("biz:project:remove")
+    @Log(title = "项目-任务", businessType = BusinessType.DELETE)
+    @PostMapping("/batchCancelProjectBuilding")
+    @ResponseBody
+    public AjaxResult batchCancelProjectBuilding(Long projectId, @RequestParam List<Long> buildingIds) {
+
+        return toAjax(taskService.batchRemoveTasks(projectId, buildingIds));
+    }
+
+    /**
+     * 病害列表
+     */
+    @RequiresPermissions("biz:disease:view")
+    @GetMapping("/inspect/{taskId}")
+    public String userslist(@PathVariable("taskId") Long taskId, ModelMap mmap) {
+        Task task = taskService.selectTaskById(taskId);
+
+        mmap.put("task", task);
+        return "biz/disease/disease";
+    }
+
+    /**
+     * 查询任务列表
+     */
+    @RequiresPermissions("biz:task:list")
+    @PostMapping("/listAll/{projectId}")
+    @ResponseBody
+    public List<Task> tasklist(@PathVariable("projectId") Long projectId) {
+        List<Task> list = taskMapper.selectFullTaskListByProjectId(projectId);
+        return list;
+    }
+
+    /**
+     * 批量导出多个任务的病害数据
+     */
+    @RequiresPermissions("biz:disease:export")
+    @Log(title = "批量导出任务病害", businessType = BusinessType.EXPORT)
+    @GetMapping("/batchExport")
+    public void batchExport(@RequestParam("taskIds") String taskIds, HttpServletResponse response) throws IOException {
+        System.out.println("开始批量导出任务病害数据，任务ID: " + taskIds);
+        List<Long> taskIdList = parseTaskIds(taskIds);
+        if (taskIdList.isEmpty()) {
+            return;
+        }
+
+        // -------------------------- 步骤1：生成Excel --------------------------
+        ByteArrayOutputStream excelBaos = new ByteArrayOutputStream();
+        List<String> allPhotoUrls = new ArrayList<>();
+        try (Workbook workbook = batchDiseaseExcelBuilder.buildWorkbook(taskIdList, allPhotoUrls, false)) {
+            workbook.write(excelBaos);
+        }
+
+        // -------------------------- 步骤2：构建Zip（含Excel+照片文件夹） --------------------------
+
+        // 设置Zip响应头
+        response.setContentType("application/zip");
+        String zipFileName = URLEncoder.encode("任务病害数据.zip", StandardCharsets.UTF_8.name());
+        response.setHeader("Content-Disposition", "attachment; filename=\"" + zipFileName + "\"");
+        response.setHeader("Cache-Control", "no-store, no-cache");
+
+        // 初始化Zip输出流（直接写入响应，无中间文件）
+        try (ZipOutputStream zipOut = new ZipOutputStream(response.getOutputStream());
+             InputStream excelIs = new ByteArrayInputStream(excelBaos.toByteArray())) {
+
+            // 2.1 向Zip添加Excel文件（根目录）
+            ZipEntry excelEntry = new ZipEntry("病害清单.xlsx");
+            zipOut.putNextEntry(excelEntry);
+            byte[] buffer = new byte[1024 * 8]; // 8KB缓冲区
+            int len;
+            while ((len = excelIs.read(buffer)) != -1) {
+                zipOut.write(buffer, 0, len);
+            }
+            zipOut.closeEntry(); // 关闭Excel条目
+
+            // 2.2 向Zip添加照片文件夹及图片（001.jpg、002.jpg...）
+            // 遍历所有图片URL，下载并写入Zip
+            for (int i = 0; i < allPhotoUrls.size(); i++) {
+                String imgUrl = allPhotoUrls.get(i);
+                // 生成图片文件名（与Excel一致：001.jpg、002.jpg...）
+                String photoFileName = String.format("%03d.jpg", i + 1);
+                // Zip中路径：病害图片/001.jpg（放入单独文件夹）
+                String zipPhotoPath = "病害图片/" + photoFileName;
+                ZipEntry photoEntry = new ZipEntry(zipPhotoPath);
+                zipOut.putNextEntry(photoEntry);
+
+                // 核心：通过URL下载图片到Zip流
+                try (InputStream imgIs = downloadImageByUrl(imgUrl)) {
+                    if (imgIs == null) {
+                        // 图片下载失败，写入提示文本（避免Zip损坏）
+                        String errorMsg = "图片下载失败：" + imgUrl;
+                        zipOut.write(errorMsg.getBytes(StandardCharsets.UTF_8));
+                        System.err.println(errorMsg);
+                        zipOut.closeEntry();
+                        continue;
+                    }
+                    // 将图片流写入Zip
+                    while ((len = imgIs.read(buffer)) != -1) {
+                        zipOut.write(buffer, 0, len);
+                    }
+                } catch (Exception e) {
+                    // 捕获下载异常，避免整个导出失败
+                    String errorMsg = "图片处理异常：" + imgUrl + "，原因：" + e.getMessage();
+                    zipOut.write(errorMsg.getBytes(StandardCharsets.UTF_8));
+                    System.err.println(errorMsg);
+                }
+                zipOut.closeEntry(); // 关闭当前图片条目
+            }
+
+            zipOut.flush(); // 强制刷新，确保所有数据写入响应
+        }
+    }
+
+    /**
+     * 批量导出多个任务的病害 Excel，照片编号为可点击的图片 URL。
+     * 照片列统一放在末尾；同一条病害有多张照片时，在同一行增加照片列，
+     * 让每个照片编号都对应一个独立的 Excel 超链接。
+     */
+    @RequiresPermissions("biz:disease:export")
+    @Log(title = "批量导出任务病害Excel", businessType = BusinessType.EXPORT)
+    @RequestMapping(value = "/batchExportExcel", method = {RequestMethod.GET, RequestMethod.POST})
+    public void batchExportExcel(@RequestParam("taskIds") String taskIds, HttpServletResponse response) throws IOException {
+        System.out.println("开始批量导出任务病害Excel，任务ID: " + taskIds);
+        List<Long> taskIdList = parseTaskIds(taskIds);
+        if (taskIdList.isEmpty()) {
+            return;
+        }
+
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        String fileName = URLEncoder.encode("任务病害数据.xlsx", StandardCharsets.UTF_8.name());
+        response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + "\"");
+        response.setHeader("Cache-Control", "no-store, no-cache");
+
+        Workbook workbook = batchDiseaseExcelBuilder.buildWorkbook(taskIdList, null, true);
+        try {
+            workbook.write(response.getOutputStream());
+            response.getOutputStream().flush();
+        } finally {
+            workbook.close();
+        }
+    }
+
+    private List<Long> parseTaskIds(String taskIds) {
+        List<Long> taskIdList = new ArrayList<>();
+        if (taskIds == null || taskIds.trim().isEmpty()) {
+            return taskIdList;
+        }
+
+        for (String taskId : taskIds.split(",")) {
+            try {
+                taskIdList.add(Long.parseLong(taskId.trim()));
+            } catch (NumberFormatException e) {
+                // 忽略无效ID，保持与原批量导出逻辑一致
+            }
+        }
+        return taskIdList;
+    }
+
+    /**
+     * 工具方法：通过URL下载图片，返回图片输入流
+     *
+     * @param imgUrl 图片URL
+     * @return 图片输入流（null表示下载失败）
+     */
+    private InputStream downloadImageByUrl(String imgUrl) {
+        try {
+            // 构建HTTP请求
+            okhttp3.Request request = new okhttp3.Request.Builder()
+                    .url(imgUrl)
+                    .build();
+            // 发送请求获取响应
+            okhttp3.Response response = okHttpClient.newCall(request).execute();
+            // 检查响应是否成功（200状态码）
+            if (!response.isSuccessful()) {
+                System.err.println("图片URL响应失败：" + imgUrl + "，状态码：" + response.code());
+                return null;
+            }
+            // 返回图片输入流（无需关闭，外层try-with-resources会处理）
+            return response.body().byteStream();
+        } catch (Exception e) {
+            System.err.println("图片下载异常：" + imgUrl + "，原因：" + e.getMessage());
+            return null;
+        }
+    }
+}

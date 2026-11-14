@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>桥梁检测系统 - Bridge Inspector</title>
+    <link rel="shortcut icon" href="favicon.ico">
+    <link href="../static/css/bootstrap.min.css" th:href="@{/css/bootstrap.min.css}" rel="stylesheet"/>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f6f8fa 0%, #ffffff 50%, #f0f6ff 100%);
+            color: #24292f;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif, 'PingFang SC', 'Microsoft YaHei';
+            line-height: 1.6;
+            position: relative;
+            overflow-x: hidden;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 600px;
+            background: radial-gradient(ellipse at top, rgba(79, 172, 254, 0.08) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        /* GitHub风格导航栏 */
+        .github-header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(208, 215, 222, 0.48);
+            padding: 16px 32px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 1px 0 rgba(27,31,36,0.04), 0 1px 3px rgba(0,0,0,0.04);
+        }
+        
+        .header-content {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            color: #24292f;
+            text-decoration: none;
+            transition: transform 0.2s;
+        }
+        
+        .logo:hover {
+            transform: scale(1.02);
+        }
+        
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #0969da 0%, #1f883d 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: white;
+            box-shadow: 0 2px 8px rgba(9, 105, 218, 0.2);
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+        
+        .nav-links a {
+            color: #57606a;
+            text-decoration: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .nav-links a:hover {
+            background: rgba(208, 215, 222, 0.32);
+            color: #0969da;
+        }
+        
+        /* Hero区域 */
+        .hero-section {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 80px 32px 64px;
+            text-align: center;
+        }
+        
+        .hero-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            background: linear-gradient(135deg, #ddf4ff 0%, #dcffe4 100%);
+            color: #0969da;
+            border: 1px solid rgba(9, 105, 218, 0.2);
+            border-radius: 24px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 24px;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 8px rgba(9, 105, 218, 0.1);
+        }
+        
+        .hero-title {
+            font-size: 64px;
+            font-weight: 800;
+            margin-bottom: 24px;
+            color: #24292f;
+            letter-spacing: -1.5px;
+            line-height: 1.1;
+        }
+        
+        .hero-gradient {
+            background: linear-gradient(135deg, #0969da 0%, #1f883d 50%, #8250df 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: gradientShift 8s ease infinite;
+            background-size: 200% 200%;
+        }
+        
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        
+        .hero-description {
+            font-size: 20px;
+            color: #57606a;
+            margin-bottom: 24px;
+            max-width: 720px;
+            margin-left: auto;
+            margin-right: auto;
+            line-height: 1.7;
+        }
+        
+        .hero-buttons {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            margin-top: 40px;
+            flex-wrap: wrap;
+        }
+        
+        .btn-github-primary {
+            padding: 14px 32px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: linear-gradient(135deg, #1f883d 0%, #26a641 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(31, 136, 61, 0.3), 0 1px 3px rgba(0,0,0,0.08);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-github-primary::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+        
+        .btn-github-primary:hover::before {
+            left: 100%;
+        }
+        
+        .btn-github-primary:hover {
+            background: linear-gradient(135deg, #26a641 0%, #2ea44f 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(31, 136, 61, 0.4), 0 2px 6px rgba(0,0,0,0.12);
+        }
+        
+        .btn-github-secondary {
+            padding: 14px 32px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 8px;
+            border: 1.5px solid rgba(27,31,36,0.15);
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: #ffffff;
+            color: #24292f;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        
+        .btn-github-secondary:hover {
+            background: #f6f8fa;
+            border-color: rgba(27,31,36,0.25);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+        }
+        
+        /* 功能区域 */
+        .features-section {
+            max-width: 1280px;
+            margin: 64px auto;
+            padding: 0 32px;
+        }
+        
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            margin-top: 48px;
+        }
+        
+        .feature-card {
+            background: #ffffff;
+            border: 1px solid rgba(208, 215, 222, 0.48);
+            border-radius: 16px;
+            padding: 32px;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #0969da 0%, #1f883d 100%);
+            transform: scaleX(0);
+            transition: transform 0.4s;
+        }
+        
+        .feature-card:hover::before {
+            transform: scaleX(1);
+        }
+        
+        .feature-card:hover {
+            border-color: rgba(9, 105, 218, 0.3);
+            transform: translateY(-6px) scale(1.02);
+            box-shadow: 0 16px 32px rgba(9, 105, 218, 0.12), 0 8px 16px rgba(0, 0, 0, 0.04);
+        }
+        
+        .feature-icon {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #ddf4ff 0%, #b6e3ff 100%);
+            border: 2px solid rgba(9, 105, 218, 0.2);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            font-size: 28px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(9, 105, 218, 0.15);
+        }
+        
+        .feature-card:hover .feature-icon {
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 8px 20px rgba(9, 105, 218, 0.25);
+        }
+        
+        .feature-card.green .feature-icon {
+            background: linear-gradient(135deg, #dcffe4 0%, #a2f2b9 100%);
+            border-color: rgba(31, 136, 61, 0.2);
+            box-shadow: 0 4px 12px rgba(31, 136, 61, 0.15);
+        }
+        
+        .feature-card.green:hover .feature-icon {
+            box-shadow: 0 8px 20px rgba(31, 136, 61, 0.25);
+        }
+        
+        .feature-card.purple .feature-icon {
+            background: linear-gradient(135deg, #fbefff 0%, #e8d5ff 100%);
+            border-color: rgba(130, 80, 223, 0.2);
+            box-shadow: 0 4px 12px rgba(130, 80, 223, 0.15);
+        }
+        
+        .feature-card.purple:hover .feature-icon {
+            box-shadow: 0 8px 20px rgba(130, 80, 223, 0.25);
+        }
+        
+        .feature-card h3 {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #24292f;
+        }
+        
+        .feature-card p {
+            font-size: 15px;
+            color: #57606a;
+            line-height: 1.7;
+            margin: 0;
+        }
+        
+        /* 统计数据区 */
+        .stats-section {
+            max-width: 1280px;
+            margin: 80px auto;
+            padding: 56px 48px;
+            background: linear-gradient(135deg, rgba(221, 244, 255, 0.4) 0%, rgba(220, 255, 228, 0.4) 100%);
+            border-radius: 20px;
+            border: 1px solid rgba(208, 215, 222, 0.48);
+            box-shadow: 0 8px 24px rgba(9, 105, 218, 0.08);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .stats-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(46, 164, 79, 0.06) 0%, transparent 70%);
+            animation: float 10s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(-20px, -20px); }
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 32px;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .stat-item h4 {
+            font-size: 52px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #0969da 0%, #1f883d 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+            letter-spacing: -1px;
+        }
+        
+        .stat-item p {
+            font-size: 16px;
+            color: #57606a;
+            font-weight: 500;
+        }
+        
+        /* 页脚 */
+        .github-footer {
+            max-width: 1280px;
+            margin: 64px auto 0;
+            padding: 40px 32px;
+            border-top: 1px solid rgba(208, 215, 222, 0.48);
+            text-align: center;
+            color: #57606a;
+        }
+        
+        .footer-links {
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .footer-links a {
+            color: #0969da;
+            text-decoration: none;
+            font-size: 14px;
+            transition: color 0.2s;
+        }
+        
+        .footer-links a:hover {
+            color: #0550ae;
+            text-decoration: underline;
+        }
+        
+        .copyright {
+            font-size: 13px;
+            color: #6e7681;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .hero-title {
+                font-size: 40px;
+            }
+            
+            .hero-description {
+                font-size: 16px;
+            }
+            
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .nav-links {
+                display: none;
+            }
+            
+            .github-header {
+                padding: 12px 20px;
+            }
+            
+            .stats-section {
+                padding: 40px 24px;
+            }
+        }
+        
+        /* 滚动动画 */
+        .fade-in {
+            animation: fadeIn 0.8s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Hero区域 -->
+    <section class="hero-section fade-in">
+        <div class="hero-badge">🚀 现代化桥梁检测平台</div>
+        <h1 class="hero-title">
+            <span class="hero-gradient">桥梁检测系统</span>
+        </h1>
+        <p class="hero-description">
+            通过iPad现场检测桥梁病害，检测数据一键上传，系统智能管理、AI分析与定检报告自动生成。
+            专为桥梁巡检团队设计，助力桥梁安全与数字化运维。
+        </p>
+
+    </section>
+
+    <!-- 功能特性区域 -->
+    <section class="features-section" id="features">
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">📊</div>
+                <h3>数据管理</h3>
+                <p>高效存储、管理与检索桥梁病害与检测数据，支持多维度权限与批量导入导出，确保数据安全可靠。</p>
+            </div>
+            <div class="feature-card green">
+                <div class="feature-icon">🤖</div>
+                <h3>AI智能对话</h3>
+                <p>内置AI助手，支持桥梁病害分析、数据问答、报告解读与智能建议，让专业分析更简单高效。</p>
+            </div>
+            <div class="feature-card purple">
+                <div class="feature-icon">📝</div>
+                <h3>定检报告生成</h3>
+                <p>一键生成桥梁定检报告，支持自定义模板与多格式导出，满足多场景需求，大幅提升工作效率。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📱</div>
+                <h3>移动端支持</h3>
+                <p>配合iPad端App现场采集病害数据，实时同步上传，随时随地进行桥梁检测工作。</p>
+            </div>
+            <div class="feature-card green">
+                <div class="feature-icon">🔒</div>
+                <h3>权限管理</h3>
+                <p>完善的角色权限体系，支持多级用户管理，确保数据访问安全可控，满足企业级需求。</p>
+            </div>
+        </div>
+    </section>
+    
+    <!-- 页脚 -->
+    <footer class="github-footer" id="about">
+        <div class="footer-links">
+            <a href="#">使用文档</a>
+            <a href="#">API接口</a>
+            <a href="#">联系我们</a>
+            <a href="#">隐私政策</a>
+        </div>
+        <div class="copyright">
+            © 2025 Bridge Inspector · 桥梁检测系统 · 后端数据管理与报告生成
+        </div>
+    </footer>
+</body>
+</html>

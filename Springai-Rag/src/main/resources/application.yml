@@ -1,0 +1,132 @@
+server:
+  tomcat:
+    connection-timeout: 120000 # 单位：毫秒
+    keep-alive-timeout: 120000 # 保持连接的超时时间
+    max-swallow-size: -1 # 禁用请求体吞咽功能
+  port: 8081
+spring:
+#  datasource:
+#    url: jdbc:postgresql://pgvector-bi-master.rwlb.rds.aliyuncs.com:5432/pgvector_bi
+#    username: admin_0
+#    password: admin_123
+  mvc:
+    async:
+      request-timeout: 120000 # 设置异步请求的超时时间（毫秒）
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 200MB
+  ai:
+    mcp:
+      server:
+        name: building-inspector-mcp
+        version: 0.1.0
+        type: SYNC
+        # 外部 Agent 通过 Streamable HTTP 连接 /mcp，每个请求都需携带 OAuth 访问令牌
+        protocol: STREAMABLE
+        streamable-http:
+          mcp-endpoint: /mcp
+        instructions: |
+          本服务以当前登录用户的身份访问桥梁检测系统（BuildingInspector），查询类工具只读；评定计算是写操作，需要授权包含 bridge:write，并由后端再次校验网页端权限。
+          调用顺序：
+          1. 用户提到桥名时，先用 search_bridges 拿到 bridgeId；结果有多座同名或分幅桥时，先让用户确认是哪一座，不要自行挑选。
+          2. 用户问“我的项目/任务”时，先用 list_my_projects，再用 list_project_tasks。问今年或某个项目哪些桥已提交、哪些已评定、评定等级和得分时，先向用户询问项目名称，再用 list_project_progress 按部门业务查询。名称还没拿到时不要调用。返回 chooseProject 时让用户选定，然后带 projectId 重查。要某座桥的部位分数或病害明细时，用返回的 bridgeId 和 year 再调 get_bridge_evaluation 或 query_diseases。
+          2.1 用户要求把未评定的桥补评、或问项目是否评完时，先看 list_project_progress：summary.complete 为 true 时只汇报，不要计算；否则只把 submitted=true 且 evaluated=false 的桥列为候选，未提交的桥先说明还没上传检测数据、默认不计算。计算前必须复述桥名和 taskId 并请用户确认。确认后逐座调用 calculate_bridge_evaluation，或对用户确认过的范围调用 calculate_project_evaluations。计算后用返回的 overall 和 get_bridge_evaluation（带 year）写系统等级、得分和部位分数，再调 list_project_progress 刷新汇总。evaluated 仍为 false 时按 message 写原因，不要写成 0 分。
+          3. 需要档案、结构或病害时，用 bridgeId 调 get_bridge_profile、get_structure_tree、query_diseases。
+          4. 问评定等级、系统得分、部位得分或构件分数时，用 get_bridge_evaluation。这是评分数据的标准查询。档案上的技术状况等级、结构树上的权重、病害明细里的 deductPoints 都不是这次检测的评定得分。
+          5. 只要病害条数或分布时，query_diseases 传 summaryOnly=true，不要取明细；返回 summaryOnly 为 true 时不要因为 total 大于 returned 再把全量拉回来。要清单、逐条对比或出图时不要传 summaryOnly。病害较多又要明细时，先用 minLevel 或 componentKeyword 缩小范围，并优先根据 summary 回答。year 是项目年份。summary.unknownYear 大于 0 的病害没有项目年份，不要算进任何一年。传了 year 得到 0 条时按 message 和 bridgeYears 说明，不要写成这一年是 0 条。message 为「这座桥没有病害记录」时桥存在但没有病害；message 为「未找到指定的桥梁」时桥不存在，不要说成没有病害。get_bridge_profile 返回「该桥梁尚未建立档案」时告诉用户这座桥还没有建档。
+          6. 用户要求切换账号或退出登录时调用 switch_account，并把返回的提示转告用户。
+          7. 用户选用提示模板「今年评定」时，按该提示的步骤和口径写单年统计。不要改成跨年对比，也不要改用档案上的技术状况等级。
+          8. 用户问某条病害的成因或处治建议时，用 match_disease_cause。点名一条病害时传 diseaseId。说某个任务、某座桥下的病害时传 taskId，并用 bridgeId 核对；只有桥没有任务时传 bridgeId 和 year。cause、suggestion 引用原文，不要改写。recordedCause、recordedRepairRecommendation 是记录里已填写的内容，分开说明。NO_MATCH 不要编造，可按 nearbyEntries 用 entryId 再查。truncated 为 true 时让用户缩小范围，不要把剩余病害逐条循环调完。
+          9. 用户要求导出某个项目的病害 Excel 时，调用 export_project_diseases_excel。只要项目全部桥梁时只传 projectId。用户点名一部分桥时，先用 list_project_tasks 核对 bridgeId，再把这些 bridgeIds 一并传入；有桥不在该项目中时按错误说明告诉用户，不要改去其他项目导出。把返回的 downloadUrl 以可点击链接回复给用户，并写明有效期。
+          回答要求：只依据工具返回的数据作答，不要编造病害、标度或评定结论；数据为空时如实说明。
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      base-url: "https://api.bianxie.ai"
+#      api-key: ${OPENAI_API_KEY:}
+#      base-url: "http://localhost:8000"
+      chat:
+        options:
+          #          model: "gpt-4o-mini"  # 使用OpenAI的GPT-4o-mini模型
+#          model: "gpt-4.1-mini"  # 可选项， 该模型 相比 4o-mini 贵4倍 ，长文本处理效果好很多。
+#          model: "o4-mini-2025-04-16"  # 可选项，长文本处理效果好很多。
+          model: "gpt-5-nano"
+          temperature: 0.7
+#          model: "Qwen2.5-7B-Instruct"
+      embedding:
+        options:
+          model: "text-embedding-ada-002"  # 使用OpenAI的嵌入模型
+#      vectorstore:
+#        milvus:
+#          client:
+#            host: "59.110.81.142"
+#            #          host: "localhost"  #本地测试用
+#            port: 19530
+#            username: "minioadmin"
+#            password: "minioadmin"
+#            timeout: 30000
+#          databaseName: "default"
+#          collectionName: "vector_store"
+#          embeddingDimension: 1536
+#          indexType: IVF_FLAT
+#          metricType: COSINE
+#          initialize-schema: true
+#          connect-timeout-ms: 20000
+#      vectorstore:
+#        pgvector:
+#          index-type: HNSW
+#          distance-type: COSINE_DISTANCE
+#          dimensions: 1536
+#          max-document-batch-size: 10000 # Optional: Maximum number of documents per batch
+#chroma-url: http://localhost:8000
+chroma-url: http://59.110.81.142:8000
+bi-location: http://127.0.0.1:80
+#bi-location: http://59.110.81.142:8090
+# MCP OAuth：BuildingInspector 是授权服务器，本服务是资源服务器。
+# 正式部署时 public-base-url / issuer 改为对外 https 地址，client-secret 用环境变量提供并与 BI 的 oauth.mcp-server-client-secret 一致。
+bi-mcp:
+  public-base-url: ${BI_MCP_PUBLIC_BASE_URL:http://127.0.0.1:8081}
+  # 导出文件落盘目录。正式环境设置 BI_MCP_EXPORT_DIR=/var/lib/bi-mcp-exports，不要用临时目录，
+  # 避免重启或 systemd PrivateTmp 删掉未过期文件。
+  export-dir: ${BI_MCP_EXPORT_DIR:${java.io.tmpdir}/bi-mcp-exports}
+  # 下载链接有效期（小时）
+  export-ttl-hours: ${BI_MCP_EXPORT_TTL_HOURS:24}
+  # 下载链接 HMAC 签名密钥；正式部署必须用 BI_EXPORT_SIGNING_SECRET 覆盖默认值
+  export-signing-secret: ${BI_EXPORT_SIGNING_SECRET:dev-export-signing-secret-change-me}
+  oauth:
+    issuer: ${BI_OAUTH_ISSUER:http://127.0.0.1}
+    client-id: bi-mcp-server
+    client-secret: ${BI_MCP_CLIENT_SECRET:dev-mcp-server-secret-change-me}
+    exchange-cache-ttl: 60s
+  auth:
+    allow-legacy-jwt: false
+bi-tokenExpirationInSeconds: 1800
+bi-Username: admin_ai
+bi-Password: ${BI_PASSWORD:changeme}
+bi-chatMemory-expired-time-seconds: 1800    #单位分钟
+#bi-location: http://localhost:80
+
+dialog-agent-model: "gpt-5-nano"
+#dialog-agent-model: o4-mini-2025-04-16
+router-agent-model: "gpt-5-nano"
+#router-agent-model: o4-mini-2025-04-16
+
+# 病害小结使用 Responses API 的公共父响应，按部位分组独立分叉：上部承重构件按 biObjectName + position，其他仅按 biObjectName。
+disease-summary:
+  # 先按部位规则分组：单组记录数 > 40 才走 luna，恰好 40 条仍走 nano。
+  small-group-model: "gpt-5-nano"
+  large-group-model: "gpt-5.6-luna"
+  large-group-threshold: 40
+  # 大模型最多尝试 3 次（包含首次），全失败后回退小模型；重试间隔为此值的 1、2 倍。
+  large-model-retry-delay-ms: 2000
+  request-timeout-seconds: 180
+  # 所有报告共用最多 3 路分组请求，避免集中生成报告时并发失控。
+  parallelism: 3
+  # 每个模型和提示词组合独立创建公共父 response_id，进程内最多复用 24 小时。
+  parent-max-age-seconds: 86400
+  # 最终 key 自动追加 system prompt 指纹和模型，同一提示词的父请求与分组请求使用相同 key。
+  prompt-cache-key: "disease-summary-v1"
+  # nano 的保留策略；gpt-5.6 系列客户端使用 prompt_cache_options.ttl=30m。
+  prompt-cache-retention: "in_memory"
+  # 实测时配置目录：逐次保存实际 HTTP 请求 JSON 及结果（含父响应初始化和重试）；默认关闭。
+  trace-directory: ""

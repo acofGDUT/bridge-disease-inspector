@@ -1,0 +1,451 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.whut.cs.bi.biz.mapper.BuildingMapper">
+
+    <resultMap type="Building" id="BuildingResult">
+        <result property="id"    column="id"    />
+        <result property="name"    column="name"    />
+        <result property="isLeaf"    column="is_leaf"    />
+        <result property="status"    column="status"    />
+        <result property="delFlag"    column="del_flag"    />
+        <result property="longitude"    column="longitude"    />
+        <result property="latitude"    column="latitude"    />
+        <result property="altitude"    column="altitude"    />
+        <result property="address"    column="address"    />
+        <result property="area"    column="area"    />
+        <result property="line"    column="line"    />
+        <result property="adminDept"    column="admin_dept"    />
+        <result property="weight"    column="weight"    />
+        <result property="videoFeed"    column="video_feed"    />
+        <result property="rootObjectId"    column="root_object_id"    />
+        <result property="rootPropertyId"    column="root_property_id"    />
+        <result property="remark"    column="remark"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <resultMap type="ProjectBuildingVO" id="ProjectBuildingResult" extends="BuildingResult">
+        <result property="isSelected" column="isSelected"/>
+    </resultMap>
+
+    <resultMap type="Building" id="BuildingWithParentResult" extends="BuildingResult">
+        <result property="parentId"       column="parent_id"        />
+        <result property="parentName"     column="parent_name"      />
+        <result property="parentObjectId" column="parent_object_id" />
+    </resultMap>
+
+    <sql id="selectBuildingVo">
+        select b.id, b.name,
+               b.is_leaf, b.status, b.del_flag, b.longitude, b.latitude, b.altitude, b.address, b.area,
+               b.line, b.admin_dept, b.weight, b.video_feed, b.root_object_id, b.root_property_id,
+               b.remark, b.create_by, b.create_time, b.update_by, b.update_time
+        from bi_building b
+    </sql>
+
+    <select id="selectBuildingList" parameterType="Building" resultMap="BuildingResult">
+        <include refid="selectBuildingVo"/>
+        <where>
+            b.del_flag = '0'
+            <if test="name != null  and name != ''"> and b.name like concat('%', #{name}, '%')</if>
+            <if test="status != null  and status != ''"> and b.status = #{status}</if>
+            <if test="area != null  and area != ''"> and b.area = #{area}</if>
+            <if test="line != null  and line != ''"> and b.line = #{line}</if>
+            <if test="adminDept != null  and adminDept != ''"> and b.admin_dept = #{adminDept}</if>
+            <if test="isLeaf != null  and isLeaf != ''"> and b.is_leaf = #{isLeaf}</if>
+            <if test="rootObjectId != null  and isLeaf != ''"> and b.root_object_id = #{rootObjectId}</if>
+        </where>
+    </select>
+
+    <select id="selectBuildingExactList" parameterType="Building" resultMap="BuildingResult">
+        <include refid="selectBuildingVo"/>
+        <where>
+            b.del_flag = '0'
+            <if test="name != null  and name != ''"> and b.name = #{name}</if>
+            <if test="area != null  and area != ''"> and b.area = #{area}</if>
+            <if test="line != null  and line != ''"> and b.line = #{line}</if>
+        </where>
+    </select>
+
+    <select id="selectBatchUpdateLineConflicts" resultMap="BuildingResult">
+        SELECT old_b.id, old_b.name, old_b.is_leaf, old_b.status, old_b.del_flag,
+               old_b.longitude, old_b.latitude, old_b.altitude, old_b.address,
+               old_b.area, old_b.line, old_b.admin_dept, old_b.weight, old_b.video_feed,
+               old_b.root_object_id, old_b.root_property_id, old_b.remark,
+               old_b.create_by, old_b.create_time, old_b.update_by, old_b.update_time
+        FROM bi_building old_b
+                 INNER JOIN bi_building target_b
+                            ON target_b.del_flag = '0'
+                           AND target_b.line = #{targetLine}
+                           AND target_b.name = old_b.name
+                           AND target_b.area = old_b.area
+                           AND target_b.id != old_b.id
+        WHERE old_b.del_flag = '0'
+          AND old_b.line = #{originalLine}
+        LIMIT 10
+    </select>
+
+    <select id="selectAbnormalBridgeSpanList" parameterType="Building" resultMap="BuildingWithParentResult">
+        SELECT result.*
+        FROM (
+            SELECT b.id, b.name, b.is_leaf, b.status, b.del_flag, b.longitude, b.latitude, b.altitude,
+                   b.address, b.area, b.line, b.admin_dept, b.weight, b.video_feed, b.root_object_id,
+                   b.root_property_id, b.remark, b.create_by, b.create_time, b.update_by, b.update_time,
+                   pb.id as parent_id, pb.name as parent_name, o.parent_id as parent_object_id
+            FROM bi_building b
+                     LEFT JOIN bi_object o ON b.root_object_id = o.id AND o.del_flag = '0'
+                     LEFT JOIN bi_template_object t ON o.template_object_id = t.id AND t.del_flag = '0'
+                     LEFT JOIN bi_building pb ON pb.root_object_id = o.parent_id AND pb.del_flag = '0'
+            <where>
+                b.del_flag = '0'
+                AND b.is_leaf = '1'
+                AND (
+                    b.root_object_id IS NULL
+                    OR o.id IS NULL
+                    OR o.template_object_id IS NULL
+                    OR t.id IS NULL
+                )
+                <if test="name != null  and name != ''"> and b.name like concat('%', #{name}, '%')</if>
+                <if test="status != null  and status != ''"> and b.status = #{status}</if>
+                <if test="area != null  and area != ''"> and b.area = #{area}</if>
+                <if test="line != null  and line != ''"> and b.line = #{line}</if>
+                <if test="adminDept != null  and adminDept != ''"> and b.admin_dept = #{adminDept}</if>
+            </where>
+
+            UNION
+
+            SELECT DISTINCT pb.id, pb.name, pb.is_leaf, pb.status, pb.del_flag, pb.longitude, pb.latitude,
+                   pb.altitude, pb.address, pb.area, pb.line, pb.admin_dept, pb.weight, pb.video_feed,
+                   pb.root_object_id, pb.root_property_id, pb.remark, pb.create_by, pb.create_time,
+                   pb.update_by, pb.update_time, null as parent_id, null as parent_name, null as parent_object_id
+            FROM bi_building b
+                     JOIN bi_object o ON b.root_object_id = o.id AND o.del_flag = '0'
+                     LEFT JOIN bi_template_object t ON o.template_object_id = t.id AND t.del_flag = '0'
+                     JOIN bi_building pb ON pb.root_object_id = o.parent_id AND pb.del_flag = '0' AND pb.is_leaf = '0'
+            <where>
+                b.del_flag = '0'
+                AND b.is_leaf = '1'
+                AND (
+                    o.template_object_id IS NULL
+                    OR t.id IS NULL
+                )
+                <if test="name != null  and name != ''"> and b.name like concat('%', #{name}, '%')</if>
+                <if test="status != null  and status != ''"> and b.status = #{status}</if>
+                <if test="area != null  and area != ''"> and b.area = #{area}</if>
+                <if test="line != null  and line != ''"> and b.line = #{line}</if>
+                <if test="adminDept != null  and adminDept != ''"> and b.admin_dept = #{adminDept}</if>
+            </where>
+        ) result
+        ORDER BY result.is_leaf, result.id
+    </select>
+
+    <select id="selectBuildingById" parameterType="Long" resultMap="BuildingResult">
+        <include refid="selectBuildingVo"/>
+        where b.id = #{id} and b.del_flag = '0'
+    </select>
+
+    <select id="selectBuildingsByIds" resultMap="BuildingResult">
+        <include refid="selectBuildingVo"/>
+        where b.id in
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        and b.del_flag = '0'
+    </select>
+
+    <select id="selectProjectBuildingVOList" resultType="ProjectBuildingVO">
+        SELECT
+        b.*,
+        CASE WHEN bt.project_id IS NOT NULL THEN 1 ELSE 0 END AS isSelected
+        FROM
+        bi_building b
+        LEFT JOIN
+        bi_task bt ON b.id = bt.building_id AND bt.project_id = #{projectId} AND bt.del_flag = '0'
+        <where>
+            b.del_flag = '0'
+            and b.is_leaf = 1
+            <!-- 原有建筑查询条件 -->
+            <if test="building.name != null and building.name != ''">
+                AND b.name LIKE CONCAT('%', #{building.name}, '%')
+            </if>
+            <if test="building.status != null and building.status != ''">
+                AND b.status = #{building.status}
+            </if>
+            <if test="building.area != null and building.area != ''">
+                AND b.area = #{building.area}
+            </if>
+            <if test="building.line != null and building.line != ''">
+                AND b.line = #{building.line}
+            </if>
+            <if test="building.adminDept != null and building.adminDept != ''">
+                AND b.admin_dept = #{building.adminDept}
+            </if>
+
+            <!-- 新增isSelected筛选条件 -->
+            <if test="building.isSelected != null">
+                AND (bt.project_id IS NOT NULL) = #{building.isSelected}
+            </if>
+        </where>
+    </select>
+
+    <insert id="insertBuilding" parameterType="Building" useGeneratedKeys="true" keyProperty="id">
+        insert into bi_building
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="id != null">id,</if>
+            <if test="name != null">name,</if>
+            <if test="isLeaf != null">is_leaf,</if>
+            <if test="status != null">status,</if>
+            <if test="delFlag != null">del_flag,</if>
+            <if test="longitude != null">longitude,</if>
+            <if test="latitude != null">latitude,</if>
+            <if test="altitude != null">altitude,</if>
+            <if test="address != null">address,</if>
+            <if test="area != null and area != ''">area,</if>
+            <if test="line != null and line != ''">line,</if>
+            <if test="adminDept != null">admin_dept,</if>
+            <if test="weight != null">weight,</if>
+            <if test="videoFeed != null">video_feed,</if>
+            <if test="rootObjectId != null">root_object_id,</if>
+            <if test="rootPropertyId != null">root_property_id,</if>
+            <if test="remark != null">remark,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="id != null">#{id},</if>
+            <if test="name != null">#{name},</if>
+            <if test="isLeaf != null">#{isLeaf},</if>
+            <if test="status != null">#{status},</if>
+            <if test="delFlag != null">#{delFlag},</if>
+            <if test="longitude != null">#{longitude},</if>
+            <if test="latitude != null">#{latitude},</if>
+            <if test="altitude != null">#{altitude},</if>
+            <if test="address != null">#{address},</if>
+            <if test="area != null and area != ''">#{area},</if>
+            <if test="line != null and line != ''">#{line},</if>
+            <if test="adminDept != null">#{adminDept},</if>
+            <if test="weight != null">#{weight},</if>
+            <if test="videoFeed != null">#{videoFeed},</if>
+            <if test="rootObjectId != null">#{rootObjectId},</if>
+            <if test="rootPropertyId != null">#{rootPropertyId},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+        </trim>
+    </insert>
+
+    <update id="updateBuilding" parameterType="Building">
+        update bi_building
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="name != null and name != ''">name = #{name},</if>
+            <if test="isLeaf != null">is_leaf = #{isLeaf},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="delFlag != null">del_flag = #{delFlag},</if>
+            <if test="longitude != null">longitude = #{longitude},</if>
+            <if test="latitude != null">latitude = #{latitude},</if>
+            <if test="altitude != null">altitude = #{altitude},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="area != null and area != ''">area = #{area},</if>
+            <if test="line != null and line != ''">line = #{line},</if>
+            <if test="adminDept != null">admin_dept = #{adminDept},</if>
+            <if test="weight != null">weight = #{weight},</if>
+            <if test="videoFeed != null">video_feed = #{videoFeed},</if>
+            <if test="rootObjectId != null">root_object_id = #{rootObjectId},</if>
+            <if test="rootPropertyId != null">root_property_id = #{rootPropertyId},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <update id="batchUpdateLine">
+        update bi_building
+        set line = #{targetLine},
+            update_by = #{updateBy},
+            update_time = sysdate()
+        where del_flag = '0'
+          and line = #{originalLine}
+    </update>
+
+    <update id="updateBuildingRootObjectId">
+        update bi_building
+        set root_object_id = #{rootObjectId},
+            update_by = #{updateBy},
+            update_time = sysdate()
+        where id = #{id}
+          and del_flag = '0'
+    </update>
+
+    <update id="clearRootPropertyIdByPropertyId">
+        update bi_building
+        set root_property_id = null,
+            update_by = #{updateBy},
+            update_time = sysdate()
+        where root_property_id = #{propertyId}
+          and del_flag = '0'
+    </update>
+
+    <delete id="deleteBuildingById" parameterType="Long">
+        update bi_building set del_flag = '1' where id = #{id}
+    </delete>
+
+    <delete id="deleteBuildingByIds" parameterType="String">
+        update bi_building set del_flag = '1' where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 获取指定根节点下的直接子桥（一级子桥） -->
+    <select id="selectDirectChildrenById" resultType="java.util.Map" parameterType="java.lang.Long">
+        SELECT b.id, b.name, b.root_object_id
+        FROM bi_building b
+                 JOIN bi_object o ON b.root_object_id = o.id
+        WHERE o.parent_id = #{rootObjectId}
+          AND b.del_flag = '0'
+          AND o.del_flag = '0'
+    </select>
+
+    <!-- 查询组合桥下所有层级的子桥，包括直接子桥和间接子桥 -->
+    <select id="selectAllChildBridges" resultType="edu.whut.cs.bi.biz.domain.Building" parameterType="java.lang.Long">
+        WITH RECURSIVE bridge_hierarchy AS (
+            /* 基本查询：直接子桥 */
+            SELECT b.id, b.name, b.root_object_id, b.status, b.create_time, b.is_leaf, 1 AS level
+            FROM  bi_building b
+                      JOIN bi_object o ON b.root_object_id = o.id
+            WHERE o.parent_id = #{rootObjectId}
+              AND b.del_flag = '0'
+              AND o.del_flag = '0'
+
+            UNION ALL
+
+            /* 递归查询：间接子桥 */
+            SELECT b.id, b.name, b.root_object_id, b.status, b.create_time, b.is_leaf, h.level + 1
+            FROM bi_building b
+                     JOIN bi_object o ON b.root_object_id = o.id
+                     JOIN bridge_hierarchy h ON o.parent_id = h.root_object_id
+            WHERE b.del_flag = '0'
+              AND o.del_flag = '0'
+        )
+        SELECT DISTINCT id, name, root_object_id as rootObjectId, status, create_time as createTime, is_leaf as isLeaf, level
+        FROM bridge_hierarchy
+        ORDER BY level
+    </select>
+
+    <!-- 查询建筑及其父桥关系信息 -->
+    <select id="selectBuildingWithParentInfo" parameterType="Long" resultMap="BuildingWithParentResult">
+        SELECT b.id, b.name, b.is_leaf, b.status, b.del_flag, b.longitude, b.latitude, b.altitude,
+               b.address, b.area, b.line, b.admin_dept, b.weight, b.video_feed, b.root_object_id,
+               b.root_property_id, b.remark, b.create_by, b.create_time, b.update_by, b.update_time,
+               o.parent_id as parent_object_id,
+               pb.id as parent_id, pb.name as parent_name
+        FROM bi_building b
+                 LEFT JOIN bi_object o ON b.root_object_id = o.id
+                 LEFT JOIN bi_building pb ON pb.root_object_id = o.parent_id
+        WHERE b.id = #{id}
+          AND b.del_flag = '0'
+    </select>
+
+    <select id="selectBuildingByNames" resultMap="BuildingWithParentResult" parameterType="java.util.Set">
+        select b.id, b.name,
+            b.is_leaf, b.status, b.del_flag, b.longitude, b.latitude, b.altitude, b.address, b.area,
+            b.line, b.admin_dept, b.weight, b.root_object_id
+        from bi_building b
+        where
+        b.del_flag = '0'
+        and b.is_leaf = '1'
+        <if test="buildingSet != null">
+            and b.name in
+            <foreach item="name" collection="buildingSet" open="(" separator="," close=")">
+                #{name}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="countActiveBuildings" resultType="int">
+        select count(*)
+        from bi_building
+        where del_flag = '0'
+    </select>
+
+    <!-- GPS 存在桥梁卡片属性里。等级取该桥最新一次评定的 system_level，不使用病害扣分字段。 -->
+    <select id="selectBuildingMapPoints" resultType="edu.whut.cs.bi.biz.domain.vo.BuildingMapPoint">
+        select gps.id,
+               gps.name,
+               gps.is_leaf as isLeaf,
+               gps.longitude,
+               gps.latitude,
+               ev.system_level as systemLevel,
+               ev.system_score as systemScore,
+               ev.superstructure_level as superstructureLevel,
+               ev.substructure_level as substructureLevel,
+               ev.deck_system_level as deckSystemLevel,
+               ev.task_id as evaluationTaskId,
+               tk.task_id as taskId
+        from (
+                 select b.id,
+                        b.name,
+                        b.is_leaf,
+                        cast(max(lng.value) as decimal(12, 6)) as longitude,
+                        cast(max(lat.value) as decimal(12, 6)) as latitude
+                 from bi_building b
+                          inner join bi_property lng
+                                     on lng.name = 'GPS经度'
+                                         and substring_index(trim(both ',' from lng.ancestors), ',', 1) = b.root_property_id
+                          inner join bi_property lat
+                                     on lat.name = 'GPS纬度'
+                                         and substring_index(trim(both ',' from lat.ancestors), ',', 1) = b.root_property_id
+                 where b.del_flag = '0'
+                   and b.root_property_id is not null
+                   and lng.value regexp '^[0-9]+(\\.[0-9]+)?$'
+                   and lat.value regexp '^[0-9]+(\\.[0-9]+)?$'
+                   and cast(lng.value as decimal(12, 6)) between 73 and 136
+                   and cast(lat.value as decimal(12, 6)) between 3 and 54
+                 group by b.id, b.name, b.is_leaf
+             ) gps
+                 left join (
+            select building_id,
+                   task_id,
+                   system_level,
+                   system_score,
+                   superstructure_level,
+                   substructure_level,
+                   deck_system_level
+            from (
+                     select t.building_id,
+                            e.task_id,
+                            e.system_level,
+                            e.system_score,
+                            e.superstructure_level,
+                            e.substructure_level,
+                            e.deck_system_level,
+                            row_number() over (partition by t.building_id order by e.update_time desc, e.id desc) as rn
+                     from bi_evaluation e
+                              inner join bi_task t on t.id = e.task_id and t.del_flag = '0'
+                 ) ranked
+            where rn = 1
+        ) ev on ev.building_id = gps.id
+                 left join (
+            select building_id, id as task_id
+            from (
+                     select building_id,
+                            id,
+                            row_number() over (partition by building_id order by update_time desc, id desc) as rn
+                     from bi_task
+                     where del_flag = '0'
+                 ) latest_task
+            where rn = 1
+        ) tk on tk.building_id = gps.id
+        order by gps.name
+    </select>
+</mapper>

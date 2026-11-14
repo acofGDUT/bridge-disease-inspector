@@ -1,0 +1,86 @@
+[
+  {
+    "id": "11978615be4642988fb3d25d74277b80",
+    "userID": "hw024265220",
+    "domainID": "hw024265220",
+    "type": "Language preference",
+    "content": "Uses native Chinese for interaction, including technical discussions about bridge inspection systems and standards (e.g., JTG/T H21).",
+    "remark": "new",
+    "namespace": "DevMate",
+    "createTime": "2026-10-26T11:53:55.645Z",
+    "updateTime": "2026-11-08T11:27:46.373Z",
+    "isDeleted": false
+  },
+  {
+    "id": "5539bd2bf1134ea18a8489f77ea264fd",
+    "userID": "hw024265220",
+    "domainID": "hw024265220",
+    "type": "Explanation preference",
+    "content": "prefers review/analysis conclusions without code changes when explicitly requested; values concrete improvement points such as filters, pagination, and structured auth error codes",
+    "remark": "new",
+    "namespace": "DevMate",
+    "createTime": "2026-10-26T11:53:55.647Z",
+    "updateTime": "2026-10-28T02:00:23.319Z",
+    "isDeleted": false
+  },
+  {
+    "id": "e309cde6dd7a4740a2f422b7b7880fdd",
+    "userID": "hw024265220",
+    "domainID": "hw024265220",
+    "type": "Programming language",
+    "content": "Uses Java for backend development (Spring Boot / Spring AI ecosystem)",
+    "remark": "new",
+    "namespace": "DevMate",
+    "createTime": "2026-10-26T12:42:52.325Z",
+    "updateTime": "2026-11-08T06:55:12.737Z",
+    "isDeleted": false
+  },
+  {
+    "id": "5c2c65fd5926463399b10f490366cd77",
+    "userID": "hw024265220",
+    "domainID": "hw024265220",
+    "type": "Backend framework",
+    "content": "Uses Spring Boot for the main business service (BuildingInspector) and Spring AI for the AI/MCP service; exposes capabilities via MCP protocol",
+    "remark": "new",
+    "namespace": "DevMate",
+    "createTime": "2026-10-28T02:00:23.318Z",
+    "updateTime": "2026-11-08T06:55:12.741Z",
+    "isDeleted": false
+  },
+  {
+    "id": "8958b4dafe8d43f3a02c0668190faeb4",
+    "userID": "hw024265220",
+    "domainID": "hw024265220",
+    "type": "Explanation preference",
+    "content": "Prefers direct, complete deliverables over explanations: asks for full polished text ('帮我润色吧，给出完整文字') and iterative refinement ('再优化一下这段话') without requesting principle explanations.",
+    "remark": "new",
+    "namespace": "DevMate",
+    "createTime": "2026-11-08T06:55:12.742Z",
+    "updateTime": "2026-11-08T11:27:46.374Z",
+    "isDeleted": false
+  },
+  {
+    "id": "ff97d13f39124852917252f98c9070ea",
+    "userID": "hw024265220",
+    "domainID": "hw024265220",
+    "type": "Role setting",
+    "content": "用户为AI设定分工角色：AI负责撰写文档/文件内容，代码部分由用户自己添加",
+    "remark": "new",
+    "namespace": "DevMate",
+    "createTime": "2026-11-08T08:59:46.064Z",
+    "updateTime": "2026-11-08T08:59:46.064Z",
+    "isDeleted": false
+  },
+  {
+    "id": "46ccb513c59c479c8defa1a37d0d32d3",
+    "userID": "hw024265220",
+    "domainID": "hw024265220",
+    "type": "Explanation preference",
+    "content": "Prefers concise, quantifiable, and results-oriented writing style: repeatedly refines text to include measurable metrics (e.g., 3 days/bridge, 2-3 weeks/line, 30 minutes report generation, 3000 bridges/year time savings) and requests wording be further optimized and condensed.",
+    "remark": "new",
+    "namespace": "DevMate",
+    "createTime": "2026-11-08T11:27:46.374Z",
+    "updateTime": "2026-11-08T11:27:46.374Z",
+    "isDeleted": false
+  }
+]
