@@ -8,15 +8,15 @@ ruoyi:
   copyrightYear: 2025
   # 实例演示开关
   demoEnabled: true
-  # 文件路径 示例（ Windows配置D:/ruoyi/uploadPath，Linux配置 /home/ruoyi/uploadPath）
-  profile: D:/ruoyi/uploadPath
+  # 本地上传目录。可用环境变量 BI_UPLOAD_PATH 覆盖。
+  profile: ${BI_UPLOAD_PATH:${user.dir}/uploadPath}
   # 获取ip地址开关
   addressEnabled: false
 
 # 开发环境配置
 server:
-  # 服务器的HTTP端口，默认为80
-  port: 80
+  # 服务器的HTTP端口。Linux 上 80 端口需要额外权限，可改成 SERVER_PORT=8080。
+  port: ${SERVER_PORT:80}
   servlet:
     # 应用的访问路径
     context-path: /
@@ -147,39 +147,31 @@ swagger:
   # 是否开启swagger
   enabled: true
 
+# 对象存储。默认连本机 Docker 里的 MinIO，账号口令与 docker/minio.yml 一致。
+# 不要把线上地址或密钥写进仓库，用环境变量覆盖。
 minio:
-#    endpoint: http://biminio:9000          #使用容器名称，走Docker内网
-    endpoint: http://59.110.81.142:9000  #最新的 公网地址
-#    endpoint: http://localhost:9000      # 本地地址，在容器内不可用
-  #  access-key: admin
-  #  secret-key: admin123      密码 和 milvus默认配置 冲突,更改后 对原有操作无影响
-    access-key: minioadmin
-    secret-key: minioadmin
-    region: cn-north-1
-    url: http://59.110.81.142:9000
+  endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:changeme}
+  region: ${MINIO_REGION:cn-north-1}
+  url: ${MINIO_PUBLIC_URL:http://127.0.0.1:9000}
+  bucket-name: ${MINIO_BUCKET:public}
 
-    bucket-name: public
-
-# 大 ZIP 由平板直传 OSS；后端仅按 objectName 读取、解析并在事务提交后删除该临时文件。
-# AccessKey 由部署环境的 OSS_ACCESS_KEY_ID / OSS_ACCESS_KEY_SECRET 提供，不能写入仓库。
+# 大 ZIP 直传对象存储。默认关闭。启用时自行创建桶，并用环境变量提供地址和密钥。
 oss:
   bridge-upload:
-    enabled: true
-    # 平板、本地开发或非同地域后端使用的公网 Endpoint。
-    endpoint: https://oss-cn-beijing.aliyuncs.com
-    # 北京地域阿里云后端使用的内网 Endpoint；仅影响后端读写，不影响平板直传。
-    internal-endpoint: https://oss-cn-beijing-internal.aliyuncs.com
-    use-internal-endpoint: false
-    bucket-name: bi-upload-large
-    # 为空时兼容既有的 1956_2026.zip 等根目录 objectName；如需隔离目录可配置 bridge-upload/。
-    object-prefix: ""
+    enabled: ${OSS_ENABLED:false}
+    endpoint: ${OSS_ENDPOINT:}
+    internal-endpoint: ${OSS_INTERNAL_ENDPOINT:}
+    use-internal-endpoint: ${OSS_USE_INTERNAL:false}
+    bucket-name: ${OSS_BUCKET:}
+    object-prefix: ${OSS_OBJECT_PREFIX:}
     access-key-id: ${OSS_ACCESS_KEY_ID:}
     access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
 
 springAi_Rag:
-  #  springai 项目地址， 后端连接时可用 , 如有改动 ，需和 index 页面的地址同步。
-  endpoint: http://127.0.0.1:8081
-#  endpoint: http://59.110.81.142:8081   # 服务器地址
+  # Springai-Rag 地址。改端口时要和页面里的 chat-agent-config.js 一起改。
+  endpoint: ${SPRINGAI_RAG_ENDPOINT:http://127.0.0.1:8081}
 
 # MCP OAuth 授权服务器（AI 客户端通过它登录后访问桥梁 MCP）
 # 正式部署必须用环境变量覆盖两个密钥，且 issuer / MCP 地址改为对外 https 地址。
@@ -193,8 +185,12 @@ oauth:
   access-token-ttl: 7d
   code-ttl: 5m
 
-# 高德 JS API 2.0。只在本地使用，不要提交。
+# 单桥报告的默认审核人登录名。留空时由使用方从项目人员里选择。
+bi:
+  default-reviewer-login: ${BI_DEFAULT_REVIEWER_LOGIN:}
+
+# 高德 JS API 2.0。不配置时桥梁地图不可用，其余功能不受影响。
 amap:
   jsapi:
-    key: ${AMAP_JSAPI_KEY:81c2adf2fea3b288d4bdaadec51214b1}
-    security-js-code: ${AMAP_SECURITY_JS_CODE:e77202c5f567dd0d4c31b2289e49c3a5}
+    key: ${AMAP_JSAPI_KEY:}
+    security-js-code: ${AMAP_SECURITY_JS_CODE:}

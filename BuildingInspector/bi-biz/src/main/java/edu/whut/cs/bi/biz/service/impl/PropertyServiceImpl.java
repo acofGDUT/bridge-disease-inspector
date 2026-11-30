@@ -735,8 +735,6 @@ public class PropertyServiceImpl implements IPropertyService {
      * @return
      */
     public String getJsonData(MultipartFile file) {
-//        String host = "59.110.81.142";
-//        int port = 8081;
         String url = springAiRagEndpoint + "/api-ai/word2Json";
         long startTime = System.currentTimeMillis();
         String originalFilename = file == null ? null : file.getOriginalFilename();

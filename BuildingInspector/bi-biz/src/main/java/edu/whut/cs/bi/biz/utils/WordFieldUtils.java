@@ -27,6 +27,12 @@ public class WordFieldUtils {
         private final AtomicInteger tableSequence = new AtomicInteger(1);
         private final AtomicInteger figureSequence = new AtomicInteger(1);
         private final AtomicInteger bookmarkCounter = new AtomicInteger(1);
+        /**
+         * 整份报告连续的图片书签序号。多桥报告每座桥都会 resetCounters()，
+         * 但书签名必须整份报告唯一（Word 书签按名匹配，重名会让 REF 域引错），
+         * 因此该计数器只在报告开始时重置。
+         */
+        private final AtomicInteger reportFigureCounter = new AtomicInteger(1);
     }
 
     private static Counters counters() {
@@ -41,6 +47,23 @@ public class WordFieldUtils {
         counters.tableSequence.set(1);
         counters.figureSequence.set(1);
         counters.bookmarkCounter.set(1);
+    }
+
+    /**
+     * 报告级重置：除桥内计数器外，还重置整份报告连续的图片书签序号。
+     * 每份报告开始时调用一次；多桥报告每座桥只调用 resetCounters()。
+     */
+    public static void resetReportCounters() {
+        resetCounters();
+        counters().reportFigureCounter.set(1);
+    }
+
+    /**
+     * 取整份报告连续的图片书签序号，用于生成跨桥唯一且符合 Word 规则的书签名。
+     * Word 书签名最长 40 字符且只允许字母/数字/下划线，不能带 UUID 连字符。
+     */
+    public static int nextReportFigureSequence() {
+        return counters().reportFigureCounter.getAndIncrement();
     }
 
     /**

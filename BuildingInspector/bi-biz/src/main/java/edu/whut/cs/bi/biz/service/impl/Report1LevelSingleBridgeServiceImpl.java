@@ -185,7 +185,7 @@ public class Report1LevelSingleBridgeServiceImpl implements Report1LevelSingleBr
             log.info("成功加载单桥模板Word文档");
 
             // 重置域计数器
-            WordFieldUtils.resetCounters();
+            WordFieldUtils.resetReportCounters();
 
             // 查询报告数据
             ReportData queryParam = new ReportData();
@@ -580,7 +580,8 @@ public class Report1LevelSingleBridgeServiceImpl implements Report1LevelSingleBr
                         }
                         String imageDesc = ReportGenerateTools.diseasePhotoCaption(d, componentName);
                         // 使用第3章编号规则
-                        String bookmark = "Figure_Chapter3_" + UUID.randomUUID() + "_" + chapterImageCounter.getAndIncrement();
+                        // 书签名符合 Word 规则（≤40 字符、仅字母数字下划线），UUID 连字符会导致 Word 更新 REF 域失败
+                        String bookmark = "Figure_Chapter3_" + WordFieldUtils.nextReportFigureSequence();
                         imageBookmarks.add(bookmark + "|" + imageDesc); // 书签名和描述用|分隔
                     }
                 }

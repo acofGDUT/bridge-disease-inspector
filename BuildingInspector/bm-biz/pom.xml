@@ -13,18 +13,6 @@
     <artifactId>bm-biz</artifactId>
     <version>1.0.0</version>
 
-    <repositories>
-        <repository>
-            <id>maven-repo-github</id>
-            <!-- /用户名/仓库名/分支名/-->
-            <url>https://github.com/qxr777/maven-repository/main</url>
-            <snapshots>
-                <enabled>true</enabled>
-                <updatePolicy>always</updatePolicy>
-            </snapshots>
-        </repository>
-    </repositories>
-
     <dependencies>
         <dependency>
             <groupId>org.projectlombok</groupId>

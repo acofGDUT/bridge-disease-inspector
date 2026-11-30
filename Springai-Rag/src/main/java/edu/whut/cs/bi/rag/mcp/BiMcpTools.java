@@ -364,7 +364,7 @@ public class BiMcpTools {
             + "未命中时 defaults 为空并附 message，此时必须让用户从 users 中选定，不要自己猜。")
     public ObjectNode resolveReportUsers(
             @ToolParam(description = "项目 id，可通过 list_my_projects 获得") Long projectId,
-            @ToolParam(description = "期望的默认登录名，不填默认 crh@znjc", required = false) String preferredLoginName) {
+            @ToolParam(description = "期望的默认登录名。不填则使用业务系统配置；都没有时不给默认审核人", required = false) String preferredLoginName) {
         if (preferredLoginName == null || preferredLoginName.isBlank()) {
             return (ObjectNode) biApiClient.getData("/report/resolveUsers?projectId={projectId}", projectId).deepCopy();
         }

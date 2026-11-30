@@ -1,3 +1,5 @@
+> 这是桥梁病害检测业务系统的目录。部署步骤在仓库根目录 [README.md](../README.md)。下面是上游若依框架自带的说明，不是本项目的部署文档。
+
 <p align="center">
 	<img alt="logo" src="https://oscimg.oschina.net/oscnet/up-dd77653d7c9f197dd9d93684f3c8dcfbab6.png">
 </p>

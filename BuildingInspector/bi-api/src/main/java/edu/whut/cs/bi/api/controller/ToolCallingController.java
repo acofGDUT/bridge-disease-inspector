@@ -835,7 +835,7 @@ public class ToolCallingController {
     }
 
     /**
-     * 解析项目下的可选审核人/批准人；命中 preferredLoginName（默认 crh@znjc）时给出默认 id。
+     * 解析项目下的可选审核人/批准人；命中 preferredLoginName 时给出默认 id。
      */
     @GetMapping("/report/resolveUsers")
     @ResponseBody

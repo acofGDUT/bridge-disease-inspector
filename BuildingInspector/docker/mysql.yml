@@ -1,20 +1,20 @@
-version: '2'
 services:
     mysql:
         image: mysql:8.0
         volumes:
             - ./data/mysql/conf:/etc/mysql/conf.d
             - ./data/mysql/data:/var/lib/mysql
-            - ../sql/bi_20250406.sql:/docker-entrypoint-initdb.d/bi_20250406.sql
-#            - ../sql/bi_20250318.sql:/docker-entrypoint-initdb.d/bi_20250318.sql
-#            - ../sql/ry_20240601.sql:/docker-entrypoint-initdb.d/ry_20240601.sql
-#            - ../sql/quartz.sql:/docker-entrypoint-initdb.d/quartz.sql
+            - ../sql/bi_20250406.sql:/docker-entrypoint-initdb.d/01-bi.sql
+            - ../sql/bi_20260603_app_package.sql:/docker-entrypoint-initdb.d/02-app-package.sql
+            - ../sql/bi_20260605_common_package.sql:/docker-entrypoint-initdb.d/03-common-package.sql
+            - ../sql/bi_20261019_mcp_token.sql:/docker-entrypoint-initdb.d/04-mcp-token.sql
+            - ../sql/bi_20261025_building_map_menu.sql:/docker-entrypoint-initdb.d/05-map-menu.sql
+            - ./init/99-reset-admin-password.sql:/docker-entrypoint-initdb.d/99-reset-admin-password.sql
         environment:
-#            - MYSQL_USER=root
             - MYSQL_ROOT_PASSWORD=${DB_PASSWORD:-changeme}
-            - MYSQL_DATABASE=bi
+            - MYSQL_DATABASE=${DB_NAME:-bi}
             - LANG=C.UTF-8
             - TZ=Asia/Shanghai
         ports:
-            - 3306:3306
-        command: mysqld  --skip-ssl --character_set_server=utf8mb4 --sql_mode="" --default-authentication-plugin=mysql_native_password --bind-address=0.0.0.0  --skip-name-resolve
+            - "${DB_PORT:-3306}:3306"
+        command: mysqld --skip-ssl --character_set_server=utf8mb4 --sql_mode="" --default-authentication-plugin=mysql_native_password --bind-address=0.0.0.0 --skip-name-resolve

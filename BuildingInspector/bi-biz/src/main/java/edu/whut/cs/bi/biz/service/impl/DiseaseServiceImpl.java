@@ -1185,8 +1185,6 @@ public class DiseaseServiceImpl implements IDiseaseService {
      */
     @Override
     public String getCauseAnalysis(CauseQuery causeQuery) {
-//        String host = "59.110.81.142";
-//        int port = 8081;
         String url = springAiRagEndpoint + "/api-ai/disease/cause";
 
         causeQuery.setObjectId(null);

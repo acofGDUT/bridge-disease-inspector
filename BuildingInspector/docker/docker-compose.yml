@@ -1,4 +1,5 @@
-version: '2'
+# 只启动依赖：MySQL、MinIO、Chroma。
+# 两个 Java 应用在宿主机运行，这样配置里的 127.0.0.1 才能连上这些端口。
 services:
   mysql:
     container_name: bi_mysql
@@ -16,35 +17,10 @@ services:
       - bi-net
   chroma:
     container_name: bi_chroma
-#    image: crpi-gxv0234hwyx1jbhm.cn-beijing.personal.cr.aliyuncs.com/qxr777/chroma:1.0.8
     extends:
       file: chroma.yml
       service: chroma
     networks:
       - bi-net
-  bi_building_inspector:
-    image: crpi-gxv0234hwyx1jbhm.cn-beijing.personal.cr.aliyuncs.com/qxr777/building-inspector:1.0
-    container_name: bi_building_inspector
-    ports:
-      - "8090:80"
-    restart: always
-    networks:
-      - bi-net
-    depends_on:
-      - mysql
-      - minio
-  bi_building_inspector_ai:
-    image: crpi-gxv0234hwyx1jbhm.cn-beijing.personal.cr.aliyuncs.com/qxr777/building-inspector-ai:1.0
-    container_name: bi_building_inspector_ai
-    ports:
-      - "8081:8081"
-    restart: always
-    networks:
-      - bi-net
-    depends_on:
-      - mysql
-      - minio
-      - bi_building_inspector
-      - chroma
 networks:
   bi-net:

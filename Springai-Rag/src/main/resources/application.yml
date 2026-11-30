@@ -3,12 +3,8 @@ server:
     connection-timeout: 120000 # 单位：毫秒
     keep-alive-timeout: 120000 # 保持连接的超时时间
     max-swallow-size: -1 # 禁用请求体吞咽功能
-  port: 8081
+  port: ${RAG_SERVER_PORT:8081}
 spring:
-#  datasource:
-#    url: jdbc:postgresql://pgvector-bi-master.rwlb.rds.aliyuncs.com:5432/pgvector_bi
-#    username: admin_0
-#    password: admin_123
   mvc:
     async:
       request-timeout: 120000 # 设置异步请求的超时时间（毫秒）
@@ -42,46 +38,16 @@ spring:
           回答要求：只依据工具返回的数据作答，不要编造病害、标度或评定结论；数据为空时如实说明。
     openai:
       api-key: ${OPENAI_API_KEY:}
-      base-url: "https://api.bianxie.ai"
-#      api-key: ${OPENAI_API_KEY:}
-#      base-url: "http://localhost:8000"
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
       chat:
         options:
-          #          model: "gpt-4o-mini"  # 使用OpenAI的GPT-4o-mini模型
-#          model: "gpt-4.1-mini"  # 可选项， 该模型 相比 4o-mini 贵4倍 ，长文本处理效果好很多。
-#          model: "o4-mini-2025-04-16"  # 可选项，长文本处理效果好很多。
-          model: "gpt-5-nano"
+          model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}
           temperature: 0.7
-#          model: "Qwen2.5-7B-Instruct"
       embedding:
         options:
-          model: "text-embedding-ada-002"  # 使用OpenAI的嵌入模型
-#      vectorstore:
-#        milvus:
-#          client:
-#            host: "59.110.81.142"
-#            #          host: "localhost"  #本地测试用
-#            port: 19530
-#            username: "minioadmin"
-#            password: "minioadmin"
-#            timeout: 30000
-#          databaseName: "default"
-#          collectionName: "vector_store"
-#          embeddingDimension: 1536
-#          indexType: IVF_FLAT
-#          metricType: COSINE
-#          initialize-schema: true
-#          connect-timeout-ms: 20000
-#      vectorstore:
-#        pgvector:
-#          index-type: HNSW
-#          distance-type: COSINE_DISTANCE
-#          dimensions: 1536
-#          max-document-batch-size: 10000 # Optional: Maximum number of documents per batch
-#chroma-url: http://localhost:8000
-chroma-url: http://59.110.81.142:8000
-bi-location: http://127.0.0.1:80
-#bi-location: http://59.110.81.142:8090
+          model: ${OPENAI_EMBEDDING_MODEL:text-embedding-ada-002}
+chroma-url: ${CHROMA_URL:http://127.0.0.1:8000}
+bi-location: ${BI_BASE_URL:http://127.0.0.1:80}
 # MCP OAuth：BuildingInspector 是授权服务器，本服务是资源服务器。
 # 正式部署时 public-base-url / issuer 改为对外 https 地址，client-secret 用环境变量提供并与 BI 的 oauth.mcp-server-client-secret 一致。
 bi-mcp:
@@ -101,21 +67,18 @@ bi-mcp:
   auth:
     allow-legacy-jwt: false
 bi-tokenExpirationInSeconds: 1800
-bi-Username: admin_ai
+bi-Username: ${BI_USERNAME:admin}
 bi-Password: ${BI_PASSWORD:changeme}
 bi-chatMemory-expired-time-seconds: 1800    #单位分钟
-#bi-location: http://localhost:80
 
-dialog-agent-model: "gpt-5-nano"
-#dialog-agent-model: o4-mini-2025-04-16
-router-agent-model: "gpt-5-nano"
-#router-agent-model: o4-mini-2025-04-16
+dialog-agent-model: ${DIALOG_AGENT_MODEL:gpt-4o-mini}
+router-agent-model: ${ROUTER_AGENT_MODEL:gpt-4o-mini}
 
 # 病害小结使用 Responses API 的公共父响应，按部位分组独立分叉：上部承重构件按 biObjectName + position，其他仅按 biObjectName。
 disease-summary:
-  # 先按部位规则分组：单组记录数 > 40 才走 luna，恰好 40 条仍走 nano。
-  small-group-model: "gpt-5-nano"
-  large-group-model: "gpt-5.6-luna"
+  # 先按部位规则分组：单组记录数大于阈值时使用 large-group-model，否则使用 small-group-model。
+  small-group-model: ${DISEASE_SUMMARY_SMALL_MODEL:gpt-4o-mini}
+  large-group-model: ${DISEASE_SUMMARY_LARGE_MODEL:gpt-4o-mini}
   large-group-threshold: 40
   # 大模型最多尝试 3 次（包含首次），全失败后回退小模型；重试间隔为此值的 1、2 倍。
   large-model-retry-delay-ms: 2000

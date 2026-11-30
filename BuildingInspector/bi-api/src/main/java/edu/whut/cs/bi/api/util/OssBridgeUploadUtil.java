@@ -32,16 +32,16 @@ public class OssBridgeUploadUtil {
     @Value("${oss.bridge-upload.enabled:false}")
     private boolean enabled;
 
-    @Value("${oss.bridge-upload.endpoint:https://oss-cn-beijing.aliyuncs.com}")
+    @Value("${oss.bridge-upload.endpoint:}")
     private String endpoint;
 
-    @Value("${oss.bridge-upload.internal-endpoint:https://oss-cn-beijing-internal.aliyuncs.com}")
+    @Value("${oss.bridge-upload.internal-endpoint:}")
     private String internalEndpoint;
 
     @Value("${oss.bridge-upload.use-internal-endpoint:false}")
     private boolean useInternalEndpoint;
 
-    @Value("${oss.bridge-upload.bucket-name:bi-upload-large}")
+    @Value("${oss.bridge-upload.bucket-name:}")
     private String bucketName;
 
     @Value("${oss.bridge-upload.object-prefix:}")

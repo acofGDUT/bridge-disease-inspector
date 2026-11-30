@@ -23,6 +23,7 @@ import com.ruoyi.system.service.ISysDeptService;
 import com.ruoyi.system.service.ISysUserService;
 import lombok.RequiredArgsConstructor;
 import org.apache.shiro.SecurityUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -48,8 +49,9 @@ public class SingleBridgeReportService {
     /** 一级梁桥填报页「重点关注病害」存储 key（fill_single_beam_level1） */
     public static final String FOCUS_DISEASES_KEY_LEVEL1 = "${focusDiseases}";
 
-    /** 默认审核人/批准人登录名 */
-    public static final String DEFAULT_REVIEWER_LOGIN_NAME = "crh@znjc";
+    /** 可选的默认审核人登录名。为空时不猜测，由调用方从项目用户里选择。 */
+    @Value("${bi.default-reviewer-login:}")
+    private String defaultReviewerLoginName;
 
     private final IReportService reportService;
     private final IReportTemplateService reportTemplateService;
@@ -104,8 +106,9 @@ public class SingleBridgeReportService {
         if (project == null) {
             throw new ServiceException("项目不存在：" + projectId);
         }
+        String configured = defaultReviewerLoginName == null ? "" : defaultReviewerLoginName.trim();
         String preferred = (preferredLoginName == null || preferredLoginName.isBlank())
-                ? DEFAULT_REVIEWER_LOGIN_NAME : preferredLoginName.trim();
+                ? configured : preferredLoginName.trim();
         List<SysUser> users = projectService.selectUserList(projectId);
         Map<String, Object> result = resolveDefaults(users == null ? List.of() : users, preferred);
         result.put("projectId", projectId);
@@ -325,6 +328,7 @@ public class SingleBridgeReportService {
      * 在项目用户列表中解析默认审核人/批准人；未命中 preferredLoginName 时 defaults 为空并说明。
      */
     static Map<String, Object> resolveDefaults(List<SysUser> users, String preferredLoginName) {
+        String preferredName = preferredLoginName == null ? "" : preferredLoginName.trim();
         List<Map<String, Object>> userItems = new ArrayList<>();
         SysUser preferred = null;
         for (SysUser user : users) {
@@ -336,12 +340,12 @@ public class SingleBridgeReportService {
             item.put("loginName", user.getLoginName());
             item.put("userName", user.getUserName());
             userItems.add(item);
-            if (preferredLoginName.equals(user.getLoginName())) {
+            if (!preferredName.isEmpty() && preferredName.equals(user.getLoginName())) {
                 preferred = user;
             }
         }
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("preferredLoginName", preferredLoginName);
+        result.put("preferredLoginName", preferredName.isEmpty() ? null : preferredName);
         result.put("users", userItems);
         if (preferred != null) {
             result.put("defaultReviewerId", preferred.getUserId());
@@ -349,9 +353,15 @@ public class SingleBridgeReportService {
         } else {
             result.put("defaultReviewerId", null);
             result.put("defaultApproverId", null);
-            result.put("message", userItems.isEmpty()
-                    ? "该项目下没有可选用户，请在网页端为项目安排人员后再试"
-                    : "项目下没有用户 " + preferredLoginName + "，请从 users 中选择审核人和批准人");
+            String message;
+            if (userItems.isEmpty()) {
+                message = "该项目下没有可选用户，请在网页端为项目安排人员后再试";
+            } else if (preferredName.isEmpty()) {
+                message = "未配置默认审核人，请从 users 中选择审核人和批准人";
+            } else {
+                message = "项目下没有用户 " + preferredName + "，请从 users 中选择审核人和批准人";
+            }
+            result.put("message", message);
         }
         return result;
     }

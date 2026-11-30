@@ -234,7 +234,7 @@ public class LineMultiBridgeReportServiceImpl implements ILineMultiBridgeReportS
 
             document = new XWPFDocument(new ByteArrayInputStream(templateBytes));
             WordSectionLayoutUtils.Layouts headerLayouts = WordSectionLayoutUtils.snapshot(document);
-            WordFieldUtils.resetCounters();
+            WordFieldUtils.resetReportCounters();
             prepareTaskBuildings(tasks, project);
             List<LineBridgeGroup> groups = lineReportDataService.resolveEffectiveGroups(report.getId(), tasks);
             Map<Long, Task> taskById = tasks.stream()
@@ -968,26 +968,107 @@ public class LineMultiBridgeReportServiceImpl implements ILineMultiBridgeReportS
      * <p>图片在 docx 中不是段落 XML 的一部分：段落内的 {@code a:blip} 通过 rId 引用
      * 文档关系中的媒体文件。仅复制 CTP/CTTbl 会保留原副本的 rId，导致主文档找不到图片。
      * 因此在写入主文档前，需要把每个图片关系重新绑定到主文档。</p>
+     *
+     * <p>书签 {@code w:id} 同样必须重映射：每座桥的副本都从 1 开始编号，直接复制会让
+     * 主文档出现大量重复的书签 ID。bookmarkStart/bookmarkEnd 靠 w:id 配对，ID 重复会导致
+     * 书签范围交叉错乱——用户删除部分照片后更新域，Word/WPS 按错误范围解析书签，
+     * 出现内容错乱、未删除照片的 REF 域报错，WPS 甚至持续卡死。</p>
      */
     private void insertBodyElementCopies(XWPFDocument target, XWPFParagraph before,
                                          XWPFDocument sourceDocument, List<IBodyElement> elements) throws Exception {
         XmlCursor cursor = before.getCTP().newCursor();
         Map<String, String> pictureRelationIds = new HashMap<>();
+        Map<BigInteger, BigInteger> bookmarkIdMap = new HashMap<>();
+        long[] nextBookmarkId = {findMaxBookmarkId(target) + 1};
         for (IBodyElement element : elements) {
             if (element instanceof XWPFParagraph) {
                 XWPFParagraph source = (XWPFParagraph) element;
                 CTP copiedParagraph = (CTP) source.getCTP().copy();
                 rebindPictureRelationships(sourceDocument, target, copiedParagraph, pictureRelationIds);
+                remapBookmarkIds(copiedParagraph, bookmarkIdMap, nextBookmarkId);
                 XWPFParagraph inserted = target.insertNewParagraph(cursor);
                 inserted.getCTP().set(copiedParagraph);
             } else if (element instanceof XWPFTable) {
                 XWPFTable source = (XWPFTable) element;
                 CTTbl copiedTable = (CTTbl) source.getCTTbl().copy();
                 rebindPictureRelationships(sourceDocument, target, copiedTable, pictureRelationIds);
+                remapBookmarkIds(copiedTable, bookmarkIdMap, nextBookmarkId);
                 XWPFTable inserted = target.insertNewTbl(cursor);
                 inserted.getCTTbl().set(copiedTable);
             }
             cursor.toNextToken();
+        }
+    }
+
+    /** 书签起止标记的 XPath，命名空间声明与 w: 前缀保持一致。 */
+    private static final String BOOKMARK_START_PATH =
+            "declare namespace w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' .//w:bookmarkStart";
+    private static final String BOOKMARK_END_PATH =
+            "declare namespace w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' .//w:bookmarkEnd";
+
+    /**
+     * 扫描文档正文里已用的最大书签 ID，作为重映射的起点，避免与模板自带书签冲突。
+     */
+    private long findMaxBookmarkId(XWPFDocument document) {
+        long max = 0;
+        for (IBodyElement element : document.getBodyElements()) {
+            XmlObject xml;
+            if (element instanceof XWPFParagraph) {
+                xml = ((XWPFParagraph) element).getCTP();
+            } else if (element instanceof XWPFTable) {
+                xml = ((XWPFTable) element).getCTTbl();
+            } else {
+                continue;
+            }
+            for (XmlObject node : xml.selectPath(BOOKMARK_START_PATH)) {
+                if (node instanceof CTBookmark) {
+                    BigInteger id = ((CTBookmark) node).getId();
+                    if (id != null && id.longValue() > max) {
+                        max = id.longValue();
+                    }
+                }
+            }
+            for (XmlObject node : xml.selectPath(BOOKMARK_END_PATH)) {
+                if (node instanceof CTMarkupRange) {
+                    BigInteger id = ((CTMarkupRange) node).getId();
+                    if (id != null && id.longValue() > max) {
+                        max = id.longValue();
+                    }
+                }
+            }
+        }
+        return max;
+    }
+
+    /**
+     * 把复制 XML 中的书签 ID 换成主文档内全局唯一的新 ID。
+     * 同一座桥的所有章节共享 oldId→newId 映射，跨段落的书签起止也能正确配对。
+     */
+    private void remapBookmarkIds(XmlObject copiedElement, Map<BigInteger, BigInteger> bookmarkIdMap,
+                                 long[] nextBookmarkId) {
+        for (XmlObject node : copiedElement.selectPath(BOOKMARK_START_PATH)) {
+            if (node instanceof CTBookmark) {
+                CTBookmark bookmarkStart = (CTBookmark) node;
+                BigInteger oldId = bookmarkStart.getId();
+                if (oldId == null) {
+                    continue;
+                }
+                BigInteger newId = bookmarkIdMap.computeIfAbsent(oldId,
+                        k -> BigInteger.valueOf(nextBookmarkId[0]++));
+                bookmarkStart.setId(newId);
+            }
+        }
+        for (XmlObject node : copiedElement.selectPath(BOOKMARK_END_PATH)) {
+            if (node instanceof CTMarkupRange) {
+                CTMarkupRange bookmarkEnd = (CTMarkupRange) node;
+                BigInteger oldId = bookmarkEnd.getId();
+                if (oldId == null) {
+                    continue;
+                }
+                BigInteger newId = bookmarkIdMap.computeIfAbsent(oldId,
+                        k -> BigInteger.valueOf(nextBookmarkId[0]++));
+                bookmarkEnd.setId(newId);
+            }
         }
     }
 
@@ -1594,7 +1675,9 @@ public class LineMultiBridgeReportServiceImpl implements ILineMultiBridgeReportS
                     }
                     String type = d.getType() == null ? "" : d.getType().substring(d.getType().lastIndexOf("#") + 1);
                     String imageDesc = componentName + d.getPosition() + type;
-                    String bookmark = "Figure_Chapter3_" + UUID.randomUUID() + "_" + chapterImageCounter.getAndIncrement();
+                    // 书签名必须整份报告唯一且符合 Word 规则（≤40 字符、仅字母数字下划线）。
+                    // 不能用 UUID：连字符是 Word 书签非法字符，超长导致 Word 更新 REF 域时匹配失败。
+                    String bookmark = "Figure_Chapter3_" + WordFieldUtils.nextReportFigureSequence();
                     imageBookmarks.add(bookmark + "|" + imageDesc + "|" + attachmentId);
                 }
             }
@@ -3939,7 +4022,8 @@ public class LineMultiBridgeReportServiceImpl implements ILineMultiBridgeReportS
             for (FileMap fileMap : photoList) {
                 String newName = fileMap.getNewName();
                 // 生成书签名
-                String bookmarkName = "fig_status_" + chapterImageCounter.getAndIncrement();
+                // 现状照片书签同样用报告级序号，避免多座桥同名书签让交叉引用指错目标
+                String bookmarkName = "fig_status_" + WordFieldUtils.nextReportFigureSequence();
                 // 获取照片备注作为描述，如果没有则使用默认描述
                 String imageDesc = fileMap.getAttachmentRemark() != null && !fileMap.getAttachmentRemark().isEmpty()
                         ? ReportGenerateTools.finishStatusCaption(fileMap.getAttachmentRemark())

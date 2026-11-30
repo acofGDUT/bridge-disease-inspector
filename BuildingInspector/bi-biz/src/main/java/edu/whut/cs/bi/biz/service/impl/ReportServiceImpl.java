@@ -493,7 +493,7 @@ public class ReportServiceImpl implements IReportService {
             document = new XWPFDocument(templateStream);
 
             // 重置域计数器（开始新文档）
-            WordFieldUtils.resetCounters();
+            WordFieldUtils.resetReportCounters();
 
             // 查询报告数据
             ReportData queryParam = new ReportData();
@@ -823,7 +823,7 @@ public class ReportServiceImpl implements IReportService {
             document = new XWPFDocument(templateStream);
 
             // 重置域计数器（开始新文档）
-            WordFieldUtils.resetCounters();
+            WordFieldUtils.resetReportCounters();
 
             // 查询报告数据
             ReportData queryParam = new ReportData();
@@ -2388,8 +2388,8 @@ public class ReportServiceImpl implements IReportService {
                         // 照片 图注 的 描述 不需要带病害规范号。
                         String type = d.getType().substring(d.getType().lastIndexOf("#") + 1);
                         String imageDesc = componentName + d.getPosition() + type;
-                        // 使用第3章编号规则
-                        String bookmark = "Figure_Chapter3_" + chapterImageCounter.getAndIncrement();
+                        // 使用第3章编号规则；序号取报告级计数，与构件章节的书签来源一致，避免同文档重名
+                        String bookmark = "Figure_Chapter3_" + WordFieldUtils.nextReportFigureSequence();
                         imageBookmarks.add(bookmark + "|" + imageDesc); // 书签名和描述用|分隔
                     }
                 }
@@ -2902,8 +2902,8 @@ public class ReportServiceImpl implements IReportService {
                             componentName = component.getName();
                         }
                         String imageDesc = ReportGenerateTools.diseasePhotoCaption(d, componentName);
-                        // 使用第3章编号规则
-                        String bookmark = "Figure_Chapter3_" + UUID.randomUUID() + "_" + chapterImageCounter.getAndIncrement();
+                        // 使用第3章编号规则；UUID 连字符是 Word 书签非法字符，超长会让 Word 更新 REF 域失败
+                        String bookmark = "Figure_Chapter3_" + WordFieldUtils.nextReportFigureSequence();
                         imageBookmarks.add(bookmark + "|" + imageDesc); // 书签名和描述用|分隔
                     }
                 }
@@ -6149,7 +6149,7 @@ public class ReportServiceImpl implements IReportService {
             log.info("成功加载单桥模板Word文档");
 
             // 重置域计数器
-            WordFieldUtils.resetCounters();
+            WordFieldUtils.resetReportCounters();
 
             // 查询报告数据
             ReportData queryParam = new ReportData();
